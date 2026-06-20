@@ -5,10 +5,13 @@ import { useCampfireStore } from '@/store/campfire'
 
 export function Tent() {
   const toggleInsideTent = useCampfireStore((s) => s.toggleInsideTent)
+  const isInsideTent = useCampfireStore((s) => s.isInsideTent)
   const fireIntensity = useCampfireStore((s) => s.fireIntensity)
   const lanternLightRef = useRef<THREE.PointLight>(null)
   const flapRef = useRef<THREE.Mesh>(null)
+  const innerFlapRef = useRef<THREE.Mesh>(null)
   const [flapOpen, setFlapOpen] = useState(false)
+  const fireShadowRef = useRef<THREE.Mesh>(null)
 
   const polePositions = useMemo(() => {
     return [
@@ -26,31 +29,45 @@ export function Tent() {
       const targetRot = flapOpen ? -Math.PI / 2.5 : 0
       flapRef.current.rotation.x += (targetRot - flapRef.current.rotation.x) * 0.1
     }
+    if (innerFlapRef.current) {
+      const targetRot = flapOpen ? Math.PI / 2.5 : 0
+      innerFlapRef.current.rotation.x += (targetRot - innerFlapRef.current.rotation.x) * 0.1
+    }
+    if (fireShadowRef.current && isInsideTent) {
+      const flicker = 0.5 + Math.sin(state.clock.elapsedTime * 4) * 0.3
+      const material = fireShadowRef.current.material as THREE.MeshBasicMaterial
+      material.opacity = (fireIntensity / 100) * 0.4 * flicker
+    }
   })
 
-  const handleClick = (e: any) => {
+  const handleFlapClick = (e: any) => {
     e.stopPropagation()
-    setFlapOpen(!flapOpen)
-    if (!flapOpen) {
+    if (!isInsideTent) {
+      setFlapOpen(true)
       setTimeout(() => {
         toggleInsideTent()
-      }, 300)
+      }, 350)
     } else {
-      toggleInsideTent()
+      setFlapOpen(false)
+      setTimeout(() => {
+        toggleInsideTent()
+      }, 200)
     }
   }
+
+  const tentOpacity = isInsideTent ? 0.35 : 0.92
 
   return (
     <group position={[3.5, 0, 1.5]} rotation={[0, -0.6, 0]}>
       <mesh position={[0, 1.0, 0]} castShadow receiveShadow>
         <coneGeometry args={[1.6, 2.2, 4]} />
         <meshStandardMaterial
-          color="#6b4226"
+          color={isInsideTent ? '#8b5a2b' : '#6b4226'}
           roughness={0.85}
           metalness={0.05}
           side={THREE.DoubleSide}
           transparent
-          opacity={0.92}
+          opacity={tentOpacity}
         />
       </mesh>
 
@@ -67,7 +84,7 @@ export function Tent() {
         ref={flapRef}
         position={[0, 1.0, 1.5]}
         rotation={[0, 0, 0]}
-        onClick={handleClick}
+        onClick={handleFlapClick}
         onPointerOver={(e) => {
           e.stopPropagation()
           document.body.style.cursor = 'pointer'
@@ -76,12 +93,37 @@ export function Tent() {
           document.body.style.cursor = 'default'
         }}
         castShadow
+        visible={!isInsideTent}
       >
         <planeGeometry args={[0.9, 1.6]} />
         <meshStandardMaterial
           color="#5a3820"
           roughness={0.9}
           side={THREE.DoubleSide}
+        />
+      </mesh>
+
+      <mesh
+        ref={innerFlapRef}
+        position={[0, 1.0, 1.48]}
+        rotation={[0, Math.PI, 0]}
+        onClick={handleFlapClick}
+        onPointerOver={(e) => {
+          e.stopPropagation()
+          document.body.style.cursor = 'pointer'
+        }}
+        onPointerOut={() => {
+          document.body.style.cursor = 'default'
+        }}
+        visible={isInsideTent}
+      >
+        <planeGeometry args={[0.85, 1.5]} />
+        <meshStandardMaterial
+          color="#7a5030"
+          roughness={0.85}
+          side={THREE.DoubleSide}
+          transparent
+          opacity={0.9}
         />
       </mesh>
 
@@ -114,16 +156,16 @@ export function Tent() {
         />
       </group>
 
-      <group position={[0, 0.08, -0.3]} rotation={[0, 0, 0]}>
+      <group position={[0, 0.08, -0.5]} rotation={[0, 0, 0]}>
         <mesh>
-          <boxGeometry args={[1.2, 0.15, 0.6]} />
+          <boxGeometry args={[1.0, 0.15, 0.5]} />
           <meshStandardMaterial color="#c4a35a" roughness={0.9} />
         </mesh>
-        <mesh position={[0, 0.12, -0.05]}>
-          <boxGeometry args={[1.0, 0.1, 0.4]} />
+        <mesh position={[0, 0.12, -0.03]}>
+          <boxGeometry args={[0.85, 0.1, 0.35]} />
           <meshStandardMaterial color="#8b7355" roughness={0.85} />
         </mesh>
-        <mesh position={[0, 0.05, 0.2]}>
+        <mesh position={[0, 0.05, 0.15]}>
           <cylinderGeometry args={[0.1, 0.12, 0.12, 16]} />
           <meshStandardMaterial color="#d4a574" roughness={0.8} />
         </mesh>
@@ -136,14 +178,27 @@ export function Tent() {
         </mesh>
       ))}
 
-      <mesh position={[0, 1.0, 0]}>
-        <coneGeometry args={[1.55, 2.1, 4]} />
+      <mesh ref={fireShadowRef} position={[0, 1.0, 0]} visible={isInsideTent}>
+        <coneGeometry args={[1.52, 2.1, 4]} />
         <meshBasicMaterial
-          color="#1a0a00"
+          color="#ff4400"
           transparent
-          opacity={0.15 + (fireIntensity / 100) * 0.2}
+          opacity={0.15}
           side={THREE.BackSide}
           depthWrite={false}
+          blending={THREE.AdditiveBlending}
+        />
+      </mesh>
+
+      <mesh position={[0, 0.8, 1.4]} rotation={[0, 0, 0]} visible={isInsideTent}>
+        <planeGeometry args={[1.0, 1.2]} />
+        <meshBasicMaterial
+          color="#ff6600"
+          transparent
+          opacity={0.08 + (fireIntensity / 100) * 0.15}
+          side={THREE.DoubleSide}
+          depthWrite={false}
+          blending={THREE.AdditiveBlending}
         />
       </mesh>
     </group>

@@ -1,17 +1,31 @@
-import { useCallback, useRef } from 'react'
+import { useCallback, useEffect, useRef } from 'react'
 import { CampfireScene } from '@/components/three/CampfireScene'
 import { SoundToggle } from '@/components/ui/SoundToggle'
 import { FireIntensityBar } from '@/components/ui/FireIntensityBar'
 import { HintText } from '@/components/ui/HintText'
+import { ExitTentButton } from '@/components/ui/ExitTentButton'
 import { useAudioSystem } from '@/hooks/useAudioSystem'
 import { useCampfireStore } from '@/store/campfire'
 
 export default function Home() {
   useAudioSystem()
   const addWood = useCampfireStore((s) => s.addWood)
+  const isInsideTent = useCampfireStore((s) => s.isInsideTent)
+  const toggleInsideTent = useCampfireStore((s) => s.toggleInsideTent)
   const rippleRef = useRef<HTMLDivElement>(null)
 
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape' && isInsideTent) {
+        toggleInsideTent()
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [isInsideTent, toggleInsideTent])
+
   const handleCanvasClick = useCallback(() => {
+    if (isInsideTent) return
     addWood()
     if (rippleRef.current) {
       const ripple = document.createElement('div')
@@ -21,7 +35,7 @@ export default function Home() {
       rippleRef.current.appendChild(ripple)
       setTimeout(() => ripple.remove(), 1000)
     }
-  }, [addWood])
+  }, [addWood, isInsideTent])
 
   return (
     <div className="relative w-screen h-screen overflow-hidden bg-[#0a0e1a] cursor-pointer">
@@ -43,6 +57,7 @@ export default function Home() {
       <SoundToggle />
       <HintText />
       <FireIntensityBar />
+      <ExitTentButton />
     </div>
   )
 }

@@ -29,10 +29,13 @@ function CameraController() {
   const isInsideTent = useCampfireStore((s) => s.isInsideTent)
   const controlsRef = useRef<any>(null)
 
+  const tentCamPos = new THREE.Vector3(3.3, 0.55, 0.8)
+  const tentLookTarget = new THREE.Vector3(3.8, 0.15, 2.2)
+
   useEffect(() => {
     if (isInsideTent) {
-      camera.position.set(3.5, 0.8, 1.5)
-      camera.lookAt(3.5, 0.5, -1)
+      camera.position.copy(tentCamPos)
+      camera.lookAt(tentLookTarget)
     } else {
       camera.position.set(0, 3.2, 6.5)
       camera.lookAt(0, 0.5, 0)
@@ -41,10 +44,12 @@ function CameraController() {
 
   useFrame((_, delta) => {
     if (isInsideTent) {
-      const targetPos = new THREE.Vector3(3.5, 0.8, 1.5)
-      camera.position.lerp(targetPos, delta * 2)
-      const lookTarget = new THREE.Vector3(3.5, 0.5, -1)
-      camera.lookAt(lookTarget)
+      camera.position.lerp(tentCamPos, delta * 2.5)
+      const currentLookAt = new THREE.Vector3()
+      camera.getWorldDirection(currentLookAt)
+      currentLookAt.add(camera.position)
+      currentLookAt.lerp(tentLookTarget, delta * 2)
+      camera.lookAt(currentLookAt)
     }
   })
 
